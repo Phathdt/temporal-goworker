@@ -1,0 +1,13 @@
+# Binary
+tempora-goworker
+
+# Go build cache
+*.test
+*.out
+
+# Session files
+.claude_sessions/
+
+# Environment
+.env
+.env.local
