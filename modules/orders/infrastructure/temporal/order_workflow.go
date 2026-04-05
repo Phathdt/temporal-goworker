@@ -1,4 +1,4 @@
-package order
+package temporal
 
 import (
 	"time"
@@ -33,23 +33,19 @@ func OrderWorkflow(ctx workflow.Context, input OrderInput) (*OrderResult, error)
 	}
 	ctx = workflow.WithActivityOptions(ctx, ao)
 
-	// Step 1: Validate payment
 	if err := workflow.ExecuteActivity(ctx, ValidatePayment, input).Get(ctx, nil); err != nil {
 		return nil, err
 	}
 
-	// Step 2: Reserve inventory
 	if err := workflow.ExecuteActivity(ctx, ReserveInventory, input).Get(ctx, nil); err != nil {
 		return nil, err
 	}
 
-	// Step 3: Charge — compensate with stock release on failure
 	if err := workflow.ExecuteActivity(ctx, ChargePayment, input).Get(ctx, nil); err != nil {
 		_ = workflow.ExecuteActivity(ctx, ReleaseInventory, input).Get(ctx, nil)
 		return nil, err
 	}
 
-	// Step 4: Send confirmation
 	if err := workflow.ExecuteActivity(ctx, SendConfirmation, input).Get(ctx, nil); err != nil {
 		return nil, err
 	}

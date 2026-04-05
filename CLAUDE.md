@@ -1,0 +1,81 @@
+# CLAUDE.md
+
+## Project Overview
+
+Go service demonstrating **Temporal workflow orchestration** with a clean DDD module structure, OpenTelemetry tracing, and Fiber HTTP API.
+
+## Module: `temporal-goworker`
+
+## Architecture
+
+```
+Handler (Fiber) → Service → Repository
+                ↘ Temporal Client → Workflow → Activities
+```
+
+### Module structure (per domain)
+
+```
+modules/{domain}/
+├── application/
+│   ├── dto/           ← HTTP request/response structs
+│   └── services/      ← business logic; implements domain interface
+├── domain/
+│   ├── entities/      ← pure domain structs
+│   ├── interfaces/    ← repository + service interfaces
+│   └── errors.go
+└── infrastructure/
+    ├── repositories/  ← in-memory impl with OTel spans
+    └── temporal/      ← workflow + activities
+```
+
+### Modules: `orders`, `refunds`, `shipments`
+
+## Key conventions
+
+- **Struct visibility**: implementation structs are **unexported** (`orderService`, `orderRepository`)
+- **Constructors return interfaces**: `NewOrderService(...) interfaces.OrderService`
+- **Usecase layer**: only add when a handler needs to coordinate multiple services
+- **OTel spans**: every service method and repo method opens a span via `pkg/otel.StartSpan`
+
+## Commands
+
+```bash
+make run        # go run main.go
+make build      # → dist/temporal-goworker
+make clean      # rm dist/
+make tidy       # go mod tidy
+make infra-up   # docker compose up -d
+make infra-down # docker compose down
+```
+
+## Infrastructure (docker-compose)
+
+| Service                   | Port |
+| ------------------------- | ---- |
+| Temporal server           | 7233 |
+| Temporal UI               | 8088 |
+| PostgreSQL                | 5432 |
+| Grafana Tempo (OTLP gRPC) | 4317 |
+| Grafana                   | 3000 |
+
+## API endpoints
+
+| Method | Path                              | Description                             |
+| ------ | --------------------------------- | --------------------------------------- |
+| POST   | `/api/v1/orders`                  | Create order → triggers `OrderWorkflow` |
+| GET    | `/api/v1/orders/:order_id`        | Get order status                        |
+| POST   | `/api/v1/orders/:order_id/refund` | Trigger `RefundWorkflow`                |
+| POST   | `/api/v1/orders/:order_id/ship`   | Trigger `ShipmentWorkflow`              |
+
+## Adding a new module
+
+1. Create `modules/{name}/` with the structure above
+2. Define entity in `domain/entities/`
+3. Define repository + service interfaces in `domain/interfaces/`
+4. Implement in-memory repo in `infrastructure/repositories/` (return interface)
+5. Add workflow + activities in `infrastructure/temporal/`
+6. Implement service in `application/services/` (return interface)
+7. Wire in `main.go`: `NewXxxRepository()` → `NewXxxService(repo, temporalClient)`
+8. Register workflow + activities on the worker in `main.go`
+9. Add handler methods in `api/handler.go`

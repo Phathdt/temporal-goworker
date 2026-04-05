@@ -1,4 +1,4 @@
-package order
+package temporal
 
 import (
 	"time"
@@ -6,6 +6,18 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
+
+type ShipmentInput struct {
+	OrderID string `json:"order_id" validate:"required"`
+	UserID  string `json:"user_id"  validate:"required"`
+	Address string `json:"address"  validate:"required"`
+}
+
+type ShipmentResult struct {
+	OrderID    string `json:"order_id"`
+	TrackingID string `json:"tracking_id"`
+	Status     string `json:"status"`
+}
 
 func ShipmentWorkflow(ctx workflow.Context, input ShipmentInput) (*ShipmentResult, error) {
 	ao := workflow.ActivityOptions{

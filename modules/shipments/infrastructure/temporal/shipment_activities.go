@@ -1,23 +1,11 @@
-package order
+package temporal
 
 import (
 	"context"
 	"time"
 
-	"github.com/phathdt/temporal-goworker/pkg/logger"
+	"temporal-goworker/pkg/logger"
 )
-
-type ShipmentInput struct {
-	OrderID string `json:"order_id" validate:"required"`
-	UserID  string `json:"user_id"  validate:"required"`
-	Address string `json:"address"  validate:"required"`
-}
-
-type ShipmentResult struct {
-	OrderID    string `json:"order_id"`
-	TrackingID string `json:"tracking_id"`
-	Status     string `json:"status"`
-}
 
 func PreparePackage(ctx context.Context, input ShipmentInput) error {
 	logger.Info("PreparePackage starting", "order_id", input.OrderID)

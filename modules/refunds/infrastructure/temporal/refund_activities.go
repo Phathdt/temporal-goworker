@@ -1,24 +1,11 @@
-package order
+package temporal
 
 import (
 	"context"
 	"time"
 
-	"github.com/phathdt/temporal-goworker/pkg/logger"
+	"temporal-goworker/pkg/logger"
 )
-
-type RefundInput struct {
-	OrderID string  `json:"order_id" validate:"required"`
-	UserID  string  `json:"user_id"  validate:"required"`
-	Amount  float64 `json:"amount"   validate:"required,gt=0"`
-	Reason  string  `json:"reason"`
-}
-
-type RefundResult struct {
-	OrderID  string `json:"order_id"`
-	RefundID string `json:"refund_id"`
-	Status   string `json:"status"`
-}
 
 func ValidateRefund(ctx context.Context, input RefundInput) error {
 	logger.Info("ValidateRefund starting", "order_id", input.OrderID, "amount", input.Amount)

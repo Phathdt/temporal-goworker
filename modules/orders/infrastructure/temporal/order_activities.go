@@ -1,10 +1,10 @@
-package order
+package temporal
 
 import (
 	"context"
 	"time"
 
-	"github.com/phathdt/temporal-goworker/pkg/logger"
+	"temporal-goworker/pkg/logger"
 )
 
 func ValidatePayment(ctx context.Context, input OrderInput) error {

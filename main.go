@@ -3,13 +3,22 @@ package main
 import (
 	"context"
 
+	"temporal-goworker/api"
+	"temporal-goworker/middleware"
+	orderssvc "temporal-goworker/modules/orders/application/services"
+	ordersrepo "temporal-goworker/modules/orders/infrastructure/repositories"
+	orderstemporal "temporal-goworker/modules/orders/infrastructure/temporal"
+	refundssvc "temporal-goworker/modules/refunds/application/services"
+	refundsrepo "temporal-goworker/modules/refunds/infrastructure/repositories"
+	refundstemporal "temporal-goworker/modules/refunds/infrastructure/temporal"
+	shipmentssvc "temporal-goworker/modules/shipments/application/services"
+	shipmentsrepo "temporal-goworker/modules/shipments/infrastructure/repositories"
+	shipmentstemporal "temporal-goworker/modules/shipments/infrastructure/temporal"
+	"temporal-goworker/pkg/logger"
+	"temporal-goworker/pkg/tracing"
+
 	otelfiber "github.com/gofiber/contrib/otelfiber/v2"
 	"github.com/gofiber/fiber/v2"
-	"github.com/phathdt/temporal-goworker/api"
-	"github.com/phathdt/temporal-goworker/middleware"
-	"github.com/phathdt/temporal-goworker/order"
-	"github.com/phathdt/temporal-goworker/pkg/logger"
-	"github.com/phathdt/temporal-goworker/pkg/tracing"
 	"go.temporal.io/sdk/client"
 	temporalotel "go.temporal.io/sdk/contrib/opentelemetry"
 	"go.temporal.io/sdk/interceptor"
@@ -46,23 +55,23 @@ func main() {
 	defer c.Close()
 
 	// Start worker in background goroutine
-	w := worker.New(c, order.TaskQueue, worker.Options{
+	w := worker.New(c, orderstemporal.TaskQueue, worker.Options{
 		Interceptors: []interceptor.WorkerInterceptor{tracingInterceptor},
 	})
-	w.RegisterWorkflow(order.OrderWorkflow)
-	w.RegisterWorkflow(order.RefundWorkflow)
-	w.RegisterWorkflow(order.ShipmentWorkflow)
-	w.RegisterActivity(order.ValidatePayment)
-	w.RegisterActivity(order.ReserveInventory)
-	w.RegisterActivity(order.ChargePayment)
-	w.RegisterActivity(order.ReleaseInventory)
-	w.RegisterActivity(order.SendConfirmation)
-	w.RegisterActivity(order.ValidateRefund)
-	w.RegisterActivity(order.ProcessRefund)
-	w.RegisterActivity(order.NotifyRefund)
-	w.RegisterActivity(order.PreparePackage)
-	w.RegisterActivity(order.DispatchCourier)
-	w.RegisterActivity(order.SendTrackingInfo)
+	w.RegisterWorkflow(orderstemporal.OrderWorkflow)
+	w.RegisterWorkflow(refundstemporal.RefundWorkflow)
+	w.RegisterWorkflow(shipmentstemporal.ShipmentWorkflow)
+	w.RegisterActivity(orderstemporal.ValidatePayment)
+	w.RegisterActivity(orderstemporal.ReserveInventory)
+	w.RegisterActivity(orderstemporal.ChargePayment)
+	w.RegisterActivity(orderstemporal.ReleaseInventory)
+	w.RegisterActivity(orderstemporal.SendConfirmation)
+	w.RegisterActivity(refundstemporal.ValidateRefund)
+	w.RegisterActivity(refundstemporal.ProcessRefund)
+	w.RegisterActivity(refundstemporal.NotifyRefund)
+	w.RegisterActivity(shipmentstemporal.PreparePackage)
+	w.RegisterActivity(shipmentstemporal.DispatchCourier)
+	w.RegisterActivity(shipmentstemporal.SendTrackingInfo)
 
 	go func() {
 		if err := w.Start(); err != nil {
@@ -71,13 +80,17 @@ func main() {
 	}()
 	defer w.Stop()
 
-	// Start HTTP API server
+	// Wire repositories and services
+	orderSvc := orderssvc.NewOrderService(ordersrepo.NewOrderRepository(), c)
+	refundSvc := refundssvc.NewRefundService(refundsrepo.NewRefundRepository(), c)
+	shipmentSvc := shipmentssvc.NewShipmentService(shipmentsrepo.NewShipmentRepository(), c)
+
 	app := fiber.New()
 	app.Use(middleware.RequestID())
 	app.Use(otelfiber.Middleware())
 	app.Use(middleware.JSONResponseWrapper())
 	app.Use(middleware.RequestLogger(log))
-	h := api.NewHandler(c, log)
+	h := api.NewHandler(log, orderSvc, refundSvc, shipmentSvc)
 	h.RegisterRoutes(app)
 
 	log.Info("API server listening", "addr", ":8080")

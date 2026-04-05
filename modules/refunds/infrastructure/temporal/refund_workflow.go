@@ -1,4 +1,4 @@
-package order
+package temporal
 
 import (
 	"time"
@@ -6,6 +6,19 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
+
+type RefundInput struct {
+	OrderID string  `json:"order_id" validate:"required"`
+	UserID  string  `json:"user_id"  validate:"required"`
+	Amount  float64 `json:"amount"   validate:"required,gt=0"`
+	Reason  string  `json:"reason"`
+}
+
+type RefundResult struct {
+	OrderID  string `json:"order_id"`
+	RefundID string `json:"refund_id"`
+	Status   string `json:"status"`
+}
 
 func RefundWorkflow(ctx workflow.Context, input RefundInput) (*RefundResult, error) {
 	ao := workflow.ActivityOptions{

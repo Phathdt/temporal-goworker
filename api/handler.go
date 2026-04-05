@@ -1,25 +1,38 @@
 package api
 
 import (
-	"fmt"
+	"temporal-goworker/middleware"
+	ordersdto "temporal-goworker/modules/orders/application/dto"
+	ordersinterfaces "temporal-goworker/modules/orders/domain/interfaces"
+	refundsdto "temporal-goworker/modules/refunds/application/dto"
+	refundsinterfaces "temporal-goworker/modules/refunds/domain/interfaces"
+	shipmentsdto "temporal-goworker/modules/shipments/application/dto"
+	shipmentsinterfaces "temporal-goworker/modules/shipments/domain/interfaces"
+	"temporal-goworker/pkg/logger"
+	"temporal-goworker/pkg/validator"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/phathdt/temporal-goworker/middleware"
-	"github.com/phathdt/temporal-goworker/order"
-	"github.com/phathdt/temporal-goworker/pkg/logger"
-	"github.com/phathdt/temporal-goworker/pkg/validator"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
-	"go.temporal.io/sdk/client"
 )
 
 type Handler struct {
-	temporal client.Client
-	log      logger.Logger
+	log       logger.Logger
+	orders    ordersinterfaces.OrderService
+	refunds   refundsinterfaces.RefundService
+	shipments shipmentsinterfaces.ShipmentService
 }
 
-func NewHandler(temporalClient client.Client, log logger.Logger) *Handler {
-	return &Handler{temporal: temporalClient, log: log}
+func NewHandler(log logger.Logger, orders ordersinterfaces.OrderService, refunds refundsinterfaces.RefundService, shipments shipmentsinterfaces.ShipmentService) *Handler {
+	return &Handler{log: log, orders: orders, refunds: refunds, shipments: shipments}
+}
+
+func (h *Handler) RegisterRoutes(app *fiber.App) {
+	v1 := app.Group("/api/v1")
+	v1.Post("/orders", h.createOrder)
+	v1.Get("/orders/:order_id", h.getOrder)
+	v1.Post("/orders/:order_id/refund", h.refundOrder)
+	v1.Post("/orders/:order_id/ship", h.shipOrder)
 }
 
 // tagSpan attaches request_id to the active OTel span so it is visible in Grafana Tempo.
@@ -33,82 +46,71 @@ func tagSpan(c *fiber.Ctx) {
 	)
 }
 
-func (h *Handler) RegisterRoutes(app *fiber.App) {
-	v1 := app.Group("/api/v1")
-	v1.Post("/orders", h.createOrder)
-	v1.Get("/orders/:order_id", h.getOrder)
-	v1.Post("/orders/:order_id/refund", h.refundOrder)
-	v1.Post("/orders/:order_id/ship", h.shipOrder)
-}
-
 // createOrder triggers an OrderWorkflow for the given input.
 func (h *Handler) createOrder(c *fiber.Ctx) error {
 	tagSpan(c)
-	var input order.OrderInput
-	if err := c.BodyParser(&input); err != nil {
+
+	var req ordersdto.CreateOrderRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
+	if err := validator.Validate(req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
 
-	if err := validator.Validate(input); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
-	}
-
-	we, err := h.temporal.ExecuteWorkflow(
-		c.UserContext(),
-		client.StartWorkflowOptions{
-			ID:        fmt.Sprintf("order-%s", input.OrderID),
-			TaskQueue: order.TaskQueue,
-		},
-		order.OrderWorkflow,
-		input,
-	)
+	we, err := h.orders.CreateOrder(c.UserContext(), req.OrderID, req.UserID, req.ProductID, req.Amount)
 	if err != nil {
-		h.log.Error("failed to trigger workflow", "order_id", input.OrderID, "error", err)
+		h.log.Error("failed to create order", "order_id", req.OrderID, "error", err)
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 
-	h.log.Info("order workflow started", "order_id", input.OrderID, "workflow_id", we.GetID())
+	h.log.Info("order created", "order_id", req.OrderID, "workflow_id", we.GetID())
 	return c.Status(fiber.StatusAccepted).JSON(fiber.Map{
 		"workflow_id": we.GetID(),
 		"run_id":      we.GetRunID(),
-		"order_id":    input.OrderID,
+		"order_id":    req.OrderID,
 		"status":      "processing",
 	})
+}
+
+// getOrder returns workflow status and DB record for a given order.
+func (h *Handler) getOrder(c *fiber.Ctx) error {
+	tagSpan(c)
+
+	orderID := c.Params("order_id")
+	result, err := h.orders.GetOrder(c.UserContext(), orderID)
+	if err != nil {
+		h.log.Warn("order not found", "order_id", orderID, "error", err)
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "order not found"})
+	}
+
+	return c.JSON(result)
 }
 
 // refundOrder triggers a RefundWorkflow for the given order.
 func (h *Handler) refundOrder(c *fiber.Ctx) error {
 	tagSpan(c)
 
-	var input order.RefundInput
-	if err := c.BodyParser(&input); err != nil {
+	var req refundsdto.CreateRefundRequest
+	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
-	input.OrderID = c.Params("order_id")
-
-	if err := validator.Validate(input); err != nil {
+	req.OrderID = c.Params("order_id")
+	if err := validator.Validate(req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
 
-	we, err := h.temporal.ExecuteWorkflow(
-		c.UserContext(),
-		client.StartWorkflowOptions{
-			ID:        fmt.Sprintf("refund-%s", input.OrderID),
-			TaskQueue: order.TaskQueue,
-		},
-		order.RefundWorkflow,
-		input,
-	)
+	we, err := h.refunds.CreateRefund(c.UserContext(), req.OrderID, req.UserID, req.Reason, req.Amount)
 	if err != nil {
-		h.log.Error("failed to trigger refund workflow", "order_id", input.OrderID, "error", err)
+		h.log.Error("failed to create refund", "order_id", req.OrderID, "error", err)
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 
-	h.log.Info("refund workflow started", "order_id", input.OrderID, "workflow_id", we.GetID())
+	h.log.Info("refund created", "order_id", req.OrderID, "workflow_id", we.GetID())
 	return c.Status(fiber.StatusAccepted).JSON(fiber.Map{
 		"workflow_id": we.GetID(),
 		"run_id":      we.GetRunID(),
-		"order_id":    input.OrderID,
+		"order_id":    req.OrderID,
 		"status":      "processing",
 	})
 }
@@ -117,71 +119,26 @@ func (h *Handler) refundOrder(c *fiber.Ctx) error {
 func (h *Handler) shipOrder(c *fiber.Ctx) error {
 	tagSpan(c)
 
-	var input order.ShipmentInput
-	if err := c.BodyParser(&input); err != nil {
+	var req shipmentsdto.CreateShipmentRequest
+	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
-	input.OrderID = c.Params("order_id")
-
-	if err := validator.Validate(input); err != nil {
+	req.OrderID = c.Params("order_id")
+	if err := validator.Validate(req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
 
-	we, err := h.temporal.ExecuteWorkflow(
-		c.UserContext(),
-		client.StartWorkflowOptions{
-			ID:        fmt.Sprintf("shipment-%s", input.OrderID),
-			TaskQueue: order.TaskQueue,
-		},
-		order.ShipmentWorkflow,
-		input,
-	)
+	we, err := h.shipments.CreateShipment(c.UserContext(), req.OrderID, req.UserID, req.Address)
 	if err != nil {
-		h.log.Error("failed to trigger shipment workflow", "order_id", input.OrderID, "error", err)
+		h.log.Error("failed to create shipment", "order_id", req.OrderID, "error", err)
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 
-	h.log.Info("shipment workflow started", "order_id", input.OrderID, "workflow_id", we.GetID())
+	h.log.Info("shipment created", "order_id", req.OrderID, "workflow_id", we.GetID())
 	return c.Status(fiber.StatusAccepted).JSON(fiber.Map{
 		"workflow_id": we.GetID(),
 		"run_id":      we.GetRunID(),
-		"order_id":    input.OrderID,
+		"order_id":    req.OrderID,
 		"status":      "processing",
 	})
-}
-func (h *Handler) getOrder(c *fiber.Ctx) error {
-	tagSpan(c)
-	orderID := c.Params("order_id")
-	workflowID := fmt.Sprintf("order-%s", orderID)
-
-	// Describe to get execution metadata
-	resp, err := h.temporal.DescribeWorkflowExecution(c.UserContext(), workflowID, "")
-	if err != nil {
-		h.log.Warn("order not found", "order_id", orderID, "error", err)
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "order not found"})
-	}
-
-	info := resp.GetWorkflowExecutionInfo()
-	status := info.GetStatus().String()
-	runID := info.GetExecution().GetRunId()
-
-	response := fiber.Map{
-		"order_id":    orderID,
-		"workflow_id": workflowID,
-		"run_id":      runID,
-		"status":      status,
-	}
-
-	// If workflow completed, fetch the actual result from Temporal
-	if info.GetStatus().String() == "Completed" {
-		run := h.temporal.GetWorkflow(c.UserContext(), workflowID, runID)
-		var result order.OrderResult
-		if err := run.Get(c.UserContext(), &result); err != nil {
-			h.log.Warn("failed to fetch workflow result", "order_id", orderID, "error", err)
-		} else {
-			response["result"] = result
-		}
-	}
-
-	return c.JSON(response)
 }
