@@ -32,6 +32,7 @@ func RequestLogger(log logger.Logger) fiber.Handler {
 			"status", status,
 			"latency", latency.String(),
 			"ip", c.IP(),
+			"request_id", c.Locals(RequestIDKey),
 		)
 
 		return err

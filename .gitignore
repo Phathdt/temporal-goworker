@@ -11,3 +11,8 @@ tempora-goworker
 # Environment
 .env
 .env.local
+
+plans
+
+# Build output
+dist/

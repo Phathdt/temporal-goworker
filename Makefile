@@ -1,12 +1,21 @@
-.PHONY: run build tidy lint infra-up infra-down
+.PHONY: run build clean tidy lint infra-up infra-down
+
+APP     := tempora-goworker
+DIST    := dist
+BINARY  := $(DIST)/$(APP)
 
 # Run the app locally
 run:
 	go run main.go
 
-# Build binary
+# Build binary to dist/
 build:
-	go build -o tempora-goworker .
+	mkdir -p $(DIST)
+	go build -ldflags="-s -w" -o $(BINARY) .
+
+# Remove dist/
+clean:
+	rm -rf $(DIST)
 
 # Tidy dependencies
 tidy:
