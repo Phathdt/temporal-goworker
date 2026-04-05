@@ -38,3 +38,12 @@ packages:
     interfaces:
       ShipmentRepository:
       ShipmentService:
+
+  temporal-goworker/modules/checkout/domain/interfaces:
+    config:
+      dir: "modules/checkout/domain/interfaces/mocks"
+      outpkg: "mocks"
+      filename: "mock_{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      CheckoutRepository:
+      CheckoutService:
