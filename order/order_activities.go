@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/phathdt/tempora-goworker/pkg/logger"
+	"github.com/phathdt/temporal-goworker/pkg/logger"
 )
 
 func ValidatePayment(ctx context.Context, input OrderInput) error {

@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/phathdt/tempora-goworker/pkg/logger"
+	"github.com/phathdt/temporal-goworker/pkg/logger"
 )
 
 // RequestLogger returns a Fiber middleware that logs each HTTP request using the provided logger.

@@ -1,6 +1,3 @@
-# Binary
-tempora-goworker
-
 # Go build cache
 *.test
 *.out

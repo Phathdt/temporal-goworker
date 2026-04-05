@@ -5,11 +5,11 @@ import (
 
 	otelfiber "github.com/gofiber/contrib/otelfiber/v2"
 	"github.com/gofiber/fiber/v2"
-	"github.com/phathdt/tempora-goworker/api"
-	"github.com/phathdt/tempora-goworker/middleware"
-	"github.com/phathdt/tempora-goworker/order"
-	"github.com/phathdt/tempora-goworker/pkg/logger"
-	"github.com/phathdt/tempora-goworker/pkg/tracing"
+	"github.com/phathdt/temporal-goworker/api"
+	"github.com/phathdt/temporal-goworker/middleware"
+	"github.com/phathdt/temporal-goworker/order"
+	"github.com/phathdt/temporal-goworker/pkg/logger"
+	"github.com/phathdt/temporal-goworker/pkg/tracing"
 	"go.temporal.io/sdk/client"
 	temporalotel "go.temporal.io/sdk/contrib/opentelemetry"
 	"go.temporal.io/sdk/interceptor"
@@ -22,7 +22,7 @@ func main() {
 	log := logger.New("text", "info")
 
 	// Initialize OpenTelemetry tracing
-	shutdownTracing, err := tracing.Init(ctx, "tempora-goworker", "localhost:4317")
+	shutdownTracing, err := tracing.Init(ctx, "temporal-goworker", "localhost:4317")
 	if err != nil {
 		log.Fatal("failed to initialize tracing", "error", err)
 	}

@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/phathdt/tempora-goworker/pkg/logger"
+	"github.com/phathdt/temporal-goworker/pkg/logger"
 )
 
 type RefundInput struct {

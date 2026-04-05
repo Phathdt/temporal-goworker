@@ -1,6 +1,6 @@
 .PHONY: run build clean tidy lint infra-up infra-down
 
-APP     := tempora-goworker
+APP     := temporal-goworker
 DIST    := dist
 BINARY  := $(DIST)/$(APP)
 

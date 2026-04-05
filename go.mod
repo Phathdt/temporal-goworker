@@ -1,4 +1,4 @@
-module github.com/phathdt/tempora-goworker
+module github.com/phathdt/temporal-goworker
 
 go 1.26
 
