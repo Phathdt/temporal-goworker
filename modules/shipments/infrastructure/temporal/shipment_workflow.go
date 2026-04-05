@@ -7,6 +7,8 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
+const TaskQueue = "shipment-task-queue"
+
 type ShipmentInput struct {
 	OrderID string `json:"order_id" validate:"required"`
 	UserID  string `json:"user_id"  validate:"required"`

@@ -2,6 +2,8 @@
 
 A Go service demonstrating **Temporal workflow orchestration** with a DDD modular structure, OpenTelemetry distributed tracing (Grafana Tempo), and a Fiber HTTP API.
 
+Single binary — run as all-in-one monolith **or** as 4 independent microservices via CLI subcommands.
+
 ## Stack
 
 - **[Temporal](https://temporal.io/)** — durable workflow execution (signals, timers, compensation)
@@ -13,29 +15,39 @@ A Go service demonstrating **Temporal workflow orchestration** with a DDD modula
 
 ```
 .
-├── api/                        # HTTP handlers (Fiber) + webhook handler
+├── cmd/
+│   ├── server.go               # all-in-one monolith (backward compat)
+│   ├── orders_svc.go           # orders microservice entrypoint
+│   ├── refunds_svc.go          # refunds microservice entrypoint
+│   ├── shipments_svc.go        # shipments microservice entrypoint
+│   └── checkout_svc.go         # checkout microservice entrypoint
+├── api/
+│   ├── handler.go              # monolith handler (all routes)
+│   ├── orders_handler.go       # orders routes only
+│   ├── refunds_handler.go      # refunds routes only
+│   ├── shipments_handler.go    # shipments routes only
+│   ├── checkout_handler.go     # checkout + webhook routes
+│   └── webhook_handler.go      # HMAC webhook helpers
 ├── middleware/                 # request_id, logger, response wrapper
 ├── modules/
 │   ├── orders/                 # OrderWorkflow (validate → reserve → charge → confirm)
 │   ├── refunds/                # RefundWorkflow
 │   ├── shipments/              # ShipmentWorkflow
 │   └── checkout/               # CheckoutWorkflow (signals + timers + compensation)
-│       ├── application/dto/
-│       ├── application/services/
-│       ├── domain/entities/
-│       ├── domain/interfaces/
 │       └── infrastructure/
 │           ├── fake/           # fake external services (inventory, payment, notifier, warehouse, idempotency)
 │           ├── repositories/   # in-memory checkout store
 │           └── temporal/       # CheckoutWorkflow + Activities
 ├── pkg/
+│   ├── config/                 # ServiceConfig, FromEnv, FromCLI, CommonCLIFlags
 │   ├── logger/                 # structured logger + Temporal adapter
 │   ├── otel/                   # StartSpan helper
-│   ├── temporal/               # shared Client interface (ExecuteWorkflow, SignalWorkflow, ...)
+│   ├── temporal/               # shared Client interface
 │   ├── tracing/                # OTLP exporter init
 │   └── validator/              # request validation
 ├── scripts/                    # bash scripts for manual flow testing
 ├── main.go
+├── Dockerfile
 ├── docker-compose.yml
 └── Makefile
 ```
@@ -48,20 +60,53 @@ A Go service demonstrating **Temporal workflow orchestration** with a DDD modula
 make infra-up
 ```
 
-| Service | URL |
-|---|---|
-| Temporal UI | http://localhost:8088 |
-| Grafana | http://localhost:3000 (admin / admin) |
+| Service     | URL                                   |
+| ----------- | ------------------------------------- |
+| Temporal UI | http://localhost:8088                 |
+| Grafana     | http://localhost:3000 (admin / admin) |
 
-**2. Run the app**
+**2. Run**
 
 ```bash
+# All-in-one monolith (port :8080)
 make run
+
+# Individual microservices
+make run-orders     # port :8081
+make run-refunds    # port :8082
+make run-shipments  # port :8083
+make run-checkout   # port :8084
+```
+
+## Microservices
+
+Each service runs its own Temporal worker + HTTP server on a dedicated port and task queue:
+
+| Subcommand      | Port  | Task Queue            |
+| --------------- | ----- | --------------------- |
+| `server`        | :8080 | all queues (monolith) |
+| `orders-svc`    | :8081 | `order-task-queue`    |
+| `refunds-svc`   | :8082 | `refund-task-queue`   |
+| `shipments-svc` | :8083 | `shipment-task-queue` |
+| `checkout-svc`  | :8084 | `checkout-task-queue` |
+
+```bash
+go run main.go orders-svc --addr :8081 --temporal-host localhost:7233
+go run main.go checkout-svc --webhook-secret my-secret
+```
+
+Env vars: `TEMPORAL_HOST`, `OTEL_ENDPOINT`, `LISTEN_ADDR`, `WEBHOOK_SECRET`
+
+### Docker (services profile)
+
+```bash
+make services-up    # infra + orders-svc + checkout-svc containers
+make services-down
 ```
 
 ## API
 
-### Orders
+### Orders (monolith :8080 or orders-svc :8081)
 
 ```bash
 # Create order
@@ -83,7 +128,7 @@ curl -X POST http://localhost:8080/api/v1/orders/o-1/ship \
   -d '{"user_id":"u-1","address":"123 Main St, Hanoi"}'
 ```
 
-### Checkout (signal-based workflow)
+### Checkout (monolith :8080 or checkout-svc :8084)
 
 ```bash
 # 1. Start checkout — workflow waits up to 30 min for payment signal
@@ -106,21 +151,19 @@ curl -X POST http://localhost:8080/api/v1/webhooks/payment \
 curl -X POST "http://localhost:8080/api/v1/checkout/o-1/deliver?tracking=TRACK-123"
 ```
 
-### Full flow script (one command)
+### Full flow script
 
 ```bash
 bash scripts/05_full_flow.sh [order_id]
 ```
 
-Individual step scripts in `scripts/`:
-
-| Script | Purpose |
-|--------|---------|
-| `01_start_checkout.sh` | Start checkout workflow |
-| `02_get_checkout_status.sh` | Poll status |
+| Script                       | Purpose                     |
+| ---------------------------- | --------------------------- |
+| `01_start_checkout.sh`       | Start checkout workflow     |
+| `02_get_checkout_status.sh`  | Poll status                 |
 | `03_send_payment_webhook.sh` | Fire signed payment webhook |
-| `04_signal_delivery.sh` | Send delivery signal |
-| `05_full_flow.sh` | Run all steps in sequence |
+| `04_signal_delivery.sh`      | Send delivery signal        |
+| `05_full_flow.sh`            | Run all steps in sequence   |
 
 ## CheckoutWorkflow
 
@@ -139,6 +182,7 @@ ReserveInventory
 ```
 
 Key features:
+
 - `workflow.Select` races payment signal vs 30-min timer
 - Compensation on charge failure → `ReleaseInventory`
 - Durable delivery wait (30-day timeout → `AlertOps`)
@@ -165,13 +209,23 @@ POST /api/v1/checkout
        └─ CheckoutRepository.Save
 ```
 
-Open Grafana → Explore → Tempo datasource → search by `service.name = temporal-goworker`.
+Open Grafana → Explore → Tempo datasource → search by `service.name`.
 
-## Build
+## Commands
 
 ```bash
-make build   # → dist/tempora-goworker
-make test    # run all tests
-make mock    # regenerate mocks (mockery)
-make clean   # rm -rf dist/
+make run              # monolith on :8080
+make run-orders       # orders-svc on :8081
+make run-refunds      # refunds-svc on :8082
+make run-shipments    # shipments-svc on :8083
+make run-checkout     # checkout-svc on :8084
+make build            # → dist/temporal-goworker
+make build-all        # same (single binary, all subcommands)
+make test             # run all tests
+make mock             # regenerate mocks (mockery)
+make clean            # rm -rf dist/
+make infra-up         # docker compose up (infra only)
+make infra-down       # docker compose down
+make services-up      # infra + app service containers
+make services-down    # stop all containers
 ```

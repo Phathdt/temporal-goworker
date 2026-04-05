@@ -77,6 +77,37 @@ services:
       - tempo
     restart: unless-stopped
 
+  orders-svc:
+    profiles: ["services"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["./service", "orders-svc", "--addr", ":8080"]
+    ports:
+      - "8081:8080"
+    environment:
+      TEMPORAL_HOST: temporal:7233
+      OTEL_ENDPOINT: tempo:4317
+    depends_on:
+      temporal:
+        condition: service_healthy
+
+  checkout-svc:
+    profiles: ["services"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["./service", "checkout-svc", "--addr", ":8080"]
+    ports:
+      - "8084:8080"
+    environment:
+      TEMPORAL_HOST: temporal:7233
+      OTEL_ENDPOINT: tempo:4317
+      WEBHOOK_SECRET: dev-secret
+    depends_on:
+      temporal:
+        condition: service_healthy
+
 volumes:
   temporal-postgres-data:
   tempo-data:

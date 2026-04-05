@@ -7,6 +7,8 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
+const TaskQueue = "refund-task-queue"
+
 type RefundInput struct {
 	OrderID string  `json:"order_id" validate:"required"`
 	UserID  string  `json:"user_id"  validate:"required"`

@@ -1,4 +1,7 @@
-.PHONY: run build clean tidy fmt lint mock test test-coverage infra-up infra-down
+.PHONY: run build clean tidy fmt lint mock test test-coverage \
+        infra-up infra-down \
+        run-orders run-refunds run-shipments run-checkout \
+        build-all services-up services-down
 
 APP     := temporal-goworker
 DIST    := dist
@@ -52,3 +55,27 @@ infra-up:
 # Stop and remove infrastructure containers
 infra-down:
 	docker compose down
+
+# Per-service run targets
+run-orders:
+	go run main.go orders-svc
+
+run-refunds:
+	go run main.go refunds-svc
+
+run-shipments:
+	go run main.go shipments-svc
+
+run-checkout:
+	go run main.go checkout-svc
+
+# Build all binaries (single binary covers all subcommands)
+build-all: build
+
+# Start infra + app service containers
+services-up:
+	docker compose --profile services up -d --build
+
+# Stop infra + app service containers
+services-down:
+	docker compose --profile services down

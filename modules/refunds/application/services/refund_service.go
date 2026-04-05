@@ -6,7 +6,6 @@ import (
 
 	"go.temporal.io/sdk/client"
 
-	ordertemporal "temporal-goworker/modules/orders/infrastructure/temporal"
 	"temporal-goworker/modules/refunds/domain/entities"
 	"temporal-goworker/modules/refunds/domain/interfaces"
 	refundtemporal "temporal-goworker/modules/refunds/infrastructure/temporal"
@@ -39,7 +38,7 @@ func (s *refundService) CreateRefund(ctx context.Context, orderID, userID, reaso
 
 	we, err := s.temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
 		ID:        fmt.Sprintf("refund-%s", orderID),
-		TaskQueue: ordertemporal.TaskQueue,
+		TaskQueue: refundtemporal.TaskQueue,
 	}, refundtemporal.RefundWorkflow, refundtemporal.RefundInput{
 		OrderID: orderID,
 		UserID:  userID,

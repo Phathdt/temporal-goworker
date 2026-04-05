@@ -6,7 +6,6 @@ import (
 
 	"go.temporal.io/sdk/client"
 
-	ordertemporal "temporal-goworker/modules/orders/infrastructure/temporal"
 	"temporal-goworker/modules/shipments/domain/entities"
 	"temporal-goworker/modules/shipments/domain/interfaces"
 	shipmenttemporal "temporal-goworker/modules/shipments/infrastructure/temporal"
@@ -38,7 +37,7 @@ func (s *shipmentService) CreateShipment(ctx context.Context, orderID, userID, a
 
 	we, err := s.temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
 		ID:        fmt.Sprintf("shipment-%s", orderID),
-		TaskQueue: ordertemporal.TaskQueue,
+		TaskQueue: shipmenttemporal.TaskQueue,
 	}, shipmenttemporal.ShipmentWorkflow, shipmenttemporal.ShipmentInput{
 		OrderID: orderID,
 		UserID:  userID,
