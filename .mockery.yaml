@@ -1,0 +1,40 @@
+with-expecter: true
+log-level: warn
+resolve-type-alias: false
+disable-version-string: true
+issue-845-fix: true
+packages:
+  temporal-goworker/pkg/temporal:
+    config:
+      dir: "pkg/temporal/mocks"
+      outpkg: "mocks"
+      filename: "mock_{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      Client:
+
+  temporal-goworker/modules/orders/domain/interfaces:
+    config:
+      dir: "modules/orders/domain/interfaces/mocks"
+      outpkg: "mocks"
+      filename: "mock_{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      OrderRepository:
+      OrderService:
+
+  temporal-goworker/modules/refunds/domain/interfaces:
+    config:
+      dir: "modules/refunds/domain/interfaces/mocks"
+      outpkg: "mocks"
+      filename: "mock_{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      RefundRepository:
+      RefundService:
+
+  temporal-goworker/modules/shipments/domain/interfaces:
+    config:
+      dir: "modules/shipments/domain/interfaces/mocks"
+      outpkg: "mocks"
+      filename: "mock_{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      ShipmentRepository:
+      ShipmentService:

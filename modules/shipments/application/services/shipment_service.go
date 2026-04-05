@@ -11,15 +11,16 @@ import (
 	"temporal-goworker/modules/shipments/domain/interfaces"
 	shipmenttemporal "temporal-goworker/modules/shipments/infrastructure/temporal"
 	pkgotel "temporal-goworker/pkg/otel"
+	pkgtemporal "temporal-goworker/pkg/temporal"
 )
 
 type shipmentService struct {
 	repo     interfaces.ShipmentRepository
-	temporal client.Client
+	temporal pkgtemporal.Client
 }
 
-func NewShipmentService(repo interfaces.ShipmentRepository, temporalClient client.Client) interfaces.ShipmentService {
-	return &shipmentService{repo: repo, temporal: temporalClient}
+func NewShipmentService(repo interfaces.ShipmentRepository, tc pkgtemporal.Client) interfaces.ShipmentService {
+	return &shipmentService{repo: repo, temporal: tc}
 }
 
 func (s *shipmentService) CreateShipment(ctx context.Context, orderID, userID, address string) (client.WorkflowRun, error) {

@@ -10,15 +10,16 @@ import (
 	"temporal-goworker/modules/orders/domain/interfaces"
 	ordertemporal "temporal-goworker/modules/orders/infrastructure/temporal"
 	pkgotel "temporal-goworker/pkg/otel"
+	pkgtemporal "temporal-goworker/pkg/temporal"
 )
 
 type orderService struct {
 	repo     interfaces.OrderRepository
-	temporal client.Client
+	temporal pkgtemporal.Client
 }
 
-func NewOrderService(repo interfaces.OrderRepository, temporalClient client.Client) interfaces.OrderService {
-	return &orderService{repo: repo, temporal: temporalClient}
+func NewOrderService(repo interfaces.OrderRepository, tc pkgtemporal.Client) interfaces.OrderService {
+	return &orderService{repo: repo, temporal: tc}
 }
 
 func (s *orderService) CreateOrder(ctx context.Context, orderID, userID, productID string, amount float64) (client.WorkflowRun, error) {

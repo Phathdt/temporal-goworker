@@ -1,4 +1,4 @@
-.PHONY: run build clean tidy lint infra-up infra-down
+.PHONY: run build clean tidy fmt lint mock test test-coverage infra-up infra-down
 
 APP     := temporal-goworker
 DIST    := dist
@@ -21,9 +21,29 @@ clean:
 tidy:
 	go mod tidy
 
+# Format all Go source files
+fmt:
+	gofmt -w .
+
 # Lint (requires golangci-lint)
 lint:
 	golangci-lint run ./...
+
+# Generate mocks via mockery (installed as a Go tool: go get -tool github.com/vektra/mockery/v2)
+mock:
+	go tool mockery
+
+# Run all tests
+test:
+	go test ./... -count=1
+
+# Run unit tests with coverage report (services + repos; fails if total < 90%)
+# Temporal workflow/activity packages require a live server — excluded intentionally.
+test-coverage:
+	go test ./modules/.../application/... ./modules/.../infrastructure/repositories/... \
+		-count=1 -coverprofile=coverage.out
+	go tool cover -func=coverage.out
+	@go tool cover -func=coverage.out | grep -E "^total" | awk '{if ($$3+0 < 90) {print "Coverage below 90%: " $$3; exit 1}}'
 
 # Start Temporal infrastructure (postgres + temporal + ui)
 infra-up:

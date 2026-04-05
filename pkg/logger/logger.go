@@ -225,8 +225,8 @@ func parseLevel(level string) slog.Level {
 	}
 }
 
-func (l *SlogLogger) With(args ...any) Logger      { return &SlogLogger{slog: l.slog.With(args...)} }
-func (l *SlogLogger) WithGroup(name string) Logger { return &SlogLogger{slog: l.slog.WithGroup(name)} }
+func (l *SlogLogger) With(args ...any) Logger       { return &SlogLogger{slog: l.slog.With(args...)} }
+func (l *SlogLogger) WithGroup(name string) Logger  { return &SlogLogger{slog: l.slog.WithGroup(name)} }
 func (l *SlogLogger) Debug(msg string, args ...any) { l.slog.Debug(msg, args...) }
 func (l *SlogLogger) Info(msg string, args ...any)  { l.slog.Info(msg, args...) }
 func (l *SlogLogger) Warn(msg string, args ...any)  { l.slog.Warn(msg, args...) }
@@ -246,12 +246,12 @@ func (l *SlogLogger) ErrorContext(ctx context.Context, msg string, args ...any) 
 }
 
 // Helper functions for structured logging attributes.
-func String(key, value string) slog.Attr   { return slog.String(key, value) }
-func Int(key string, value int) slog.Attr  { return slog.Int(key, value) }
-func Int64(key string, v int64) slog.Attr  { return slog.Int64(key, v) }
-func Bool(key string, v bool) slog.Attr    { return slog.Bool(key, v) }
-func Any(key string, v any) slog.Attr      { return slog.Any(key, v) }
-func Err(err error) slog.Attr              { return slog.Any("error", err) }
+func String(key, value string) slog.Attr  { return slog.String(key, value) }
+func Int(key string, value int) slog.Attr { return slog.Int(key, value) }
+func Int64(key string, v int64) slog.Attr { return slog.Int64(key, v) }
+func Bool(key string, v bool) slog.Attr   { return slog.Bool(key, v) }
+func Any(key string, v any) slog.Attr     { return slog.Any(key, v) }
+func Err(err error) slog.Attr             { return slog.Any("error", err) }
 
 // --- Global default instance ---
 // Default is the package-level logger used by the top-level helper functions.

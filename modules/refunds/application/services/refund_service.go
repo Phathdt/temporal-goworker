@@ -11,15 +11,16 @@ import (
 	"temporal-goworker/modules/refunds/domain/interfaces"
 	refundtemporal "temporal-goworker/modules/refunds/infrastructure/temporal"
 	pkgotel "temporal-goworker/pkg/otel"
+	pkgtemporal "temporal-goworker/pkg/temporal"
 )
 
 type refundService struct {
 	repo     interfaces.RefundRepository
-	temporal client.Client
+	temporal pkgtemporal.Client
 }
 
-func NewRefundService(repo interfaces.RefundRepository, temporalClient client.Client) interfaces.RefundService {
-	return &refundService{repo: repo, temporal: temporalClient}
+func NewRefundService(repo interfaces.RefundRepository, tc pkgtemporal.Client) interfaces.RefundService {
+	return &refundService{repo: repo, temporal: tc}
 }
 
 func (s *refundService) CreateRefund(ctx context.Context, orderID, userID, reason string, amount float64) (client.WorkflowRun, error) {
