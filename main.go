@@ -5,6 +5,10 @@ import (
 
 	"temporal-goworker/api"
 	"temporal-goworker/middleware"
+	checkoutsvc "temporal-goworker/modules/checkout/application/services"
+	checkoutfake "temporal-goworker/modules/checkout/infrastructure/fake"
+	checkoutrepo "temporal-goworker/modules/checkout/infrastructure/repositories"
+	checkouttemporal "temporal-goworker/modules/checkout/infrastructure/temporal"
 	orderssvc "temporal-goworker/modules/orders/application/services"
 	ordersrepo "temporal-goworker/modules/orders/infrastructure/repositories"
 	orderstemporal "temporal-goworker/modules/orders/infrastructure/temporal"
@@ -73,6 +77,29 @@ func main() {
 	w.RegisterActivity(shipmentstemporal.DispatchCourier)
 	w.RegisterActivity(shipmentstemporal.SendTrackingInfo)
 
+	// Register checkout workflow and activities
+	checkoutActs := &checkouttemporal.Activities{
+		Inventory: checkoutfake.NewFakeInventoryService(log),
+		Payment:   checkoutfake.NewFakePaymentGateway(log),
+		Warehouse: checkoutfake.NewFakeWarehouseService(log),
+		Notifier:  checkoutfake.NewFakeNotifier(log),
+		Log:       log,
+	}
+	// Checkout runs on its own task queue to keep concerns separated
+	checkoutWorker := worker.New(c, checkouttemporal.TaskQueue, worker.Options{
+		Interceptors: []interceptor.WorkerInterceptor{tracingInterceptor},
+	})
+	checkoutWorker.RegisterWorkflow(checkouttemporal.CheckoutWorkflow)
+	checkoutWorker.RegisterActivity(checkoutActs.CheckoutReserveInventory)
+	checkoutWorker.RegisterActivity(checkoutActs.CheckoutReleaseInventory)
+	checkoutWorker.RegisterActivity(checkoutActs.CheckoutChargePayment)
+	checkoutWorker.RegisterActivity(checkoutActs.CheckoutConfirmInventory)
+	checkoutWorker.RegisterActivity(checkoutActs.CheckoutNotifyWarehouse)
+	checkoutWorker.RegisterActivity(checkoutActs.CheckoutSendConfirmEmail)
+	checkoutWorker.RegisterActivity(checkoutActs.CheckoutSendTimeoutEmail)
+	checkoutWorker.RegisterActivity(checkoutActs.CheckoutSendReviewRequest)
+	checkoutWorker.RegisterActivity(checkoutActs.CheckoutAlertOps)
+
 	go func() {
 		if err := w.Start(); err != nil {
 			log.Fatal("failed to start worker", "error", err)
@@ -80,17 +107,26 @@ func main() {
 	}()
 	defer w.Stop()
 
+	go func() {
+		if err := checkoutWorker.Start(); err != nil {
+			log.Fatal("failed to start checkout worker", "error", err)
+		}
+	}()
+	defer checkoutWorker.Stop()
+
 	// Wire repositories and services
 	orderSvc := orderssvc.NewOrderService(ordersrepo.NewOrderRepository(), c)
 	refundSvc := refundssvc.NewRefundService(refundsrepo.NewRefundRepository(), c)
 	shipmentSvc := shipmentssvc.NewShipmentService(shipmentsrepo.NewShipmentRepository(), c)
+	checkoutSvc := checkoutsvc.NewCheckoutService(checkoutrepo.NewCheckoutRepository(), c)
+	idempotencyStore := checkoutfake.NewFakeIdempotencyStore()
 
 	app := fiber.New()
 	app.Use(middleware.RequestID())
 	app.Use(otelfiber.Middleware())
 	app.Use(middleware.JSONResponseWrapper())
 	app.Use(middleware.RequestLogger(log))
-	h := api.NewHandler(log, orderSvc, refundSvc, shipmentSvc)
+	h := api.NewHandler(log, orderSvc, refundSvc, shipmentSvc, checkoutSvc, idempotencyStore, "dev-secret")
 	h.RegisterRoutes(app)
 
 	log.Info("API server listening", "addr", ":8080")

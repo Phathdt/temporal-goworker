@@ -206,6 +206,56 @@ func (_c *MockClient_GetWorkflow_Call) RunAndReturn(run func(context.Context, st
 	return _c
 }
 
+// SignalWorkflow provides a mock function with given fields: ctx, workflowID, runID, signalName, arg
+func (_m *MockClient) SignalWorkflow(ctx context.Context, workflowID string, runID string, signalName string, arg interface{}) error {
+	ret := _m.Called(ctx, workflowID, runID, signalName, arg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SignalWorkflow")
+	}
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, interface{}) error); ok {
+		r0 = rf(ctx, workflowID, runID, signalName, arg)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
+// MockClient_SignalWorkflow_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SignalWorkflow'
+type MockClient_SignalWorkflow_Call struct {
+	*mock.Call
+}
+
+// SignalWorkflow is a helper method to define mock.On call
+//   - ctx context.Context
+//   - workflowID string
+//   - runID string
+//   - signalName string
+//   - arg interface{}
+func (_e *MockClient_Expecter) SignalWorkflow(ctx interface{}, workflowID interface{}, runID interface{}, signalName interface{}, arg interface{}) *MockClient_SignalWorkflow_Call {
+	return &MockClient_SignalWorkflow_Call{Call: _e.mock.On("SignalWorkflow", ctx, workflowID, runID, signalName, arg)}
+}
+
+func (_c *MockClient_SignalWorkflow_Call) Run(run func(ctx context.Context, workflowID string, runID string, signalName string, arg interface{})) *MockClient_SignalWorkflow_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(string), args[4].(interface{}))
+	})
+	return _c
+}
+
+func (_c *MockClient_SignalWorkflow_Call) Return(_a0 error) *MockClient_SignalWorkflow_Call {
+	_c.Call.Return(_a0)
+	return _c
+}
+
+func (_c *MockClient_SignalWorkflow_Call) RunAndReturn(run func(context.Context, string, string, string, interface{}) error) *MockClient_SignalWorkflow_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // NewMockClient creates a new instance of MockClient. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
 func NewMockClient(t interface {

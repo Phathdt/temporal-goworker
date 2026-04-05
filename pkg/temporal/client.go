@@ -22,4 +22,7 @@ type Client interface {
 
 	// GetWorkflow returns a handle that can be used to retrieve the workflow result.
 	GetWorkflow(ctx context.Context, workflowID string, runID string) client.WorkflowRun
+
+	// SignalWorkflow sends a named signal with an optional payload to a running workflow.
+	SignalWorkflow(ctx context.Context, workflowID, runID, signalName string, arg interface{}) error
 }
